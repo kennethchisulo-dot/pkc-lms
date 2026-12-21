@@ -1,0 +1,144 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: pkc-lms-postgres
+    environment:
+      POSTGRES_USER: pkc_user
+      POSTGRES_PASSWORD: pkc_password
+      POSTGRES_DB: pkc_lms
+      PGTZ: Africa/Lusaka
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pkc_user -d pkc_lms"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pkc-network
+
+  # Redis Cache & Job Queue
+  redis:
+    image: redis:7-alpine
+    container_name: pkc-lms-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --requirepass ""
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pkc-network
+
+  # Backend API (NestJS)
+  backend:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: pkc-lms-backend
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://pkc_user:pkc_password@postgres:5432/pkc_lms
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      BACKEND_PORT: 3001
+      JWT_SECRET: dev-secret-jwt-key-change-in-production
+      JWT_REFRESH_SECRET: dev-secret-refresh-key-change-in-production
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./apps/backend/src:/app/src
+      - /app/node_modules
+    command: pnpm dev
+    networks:
+      - pkc-network
+
+  # Frontend (Next.js)
+  frontend:
+    build:
+      context: ./apps/frontend
+      dockerfile: Dockerfile
+    container_name: pkc-lms-frontend
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    volumes:
+      - ./apps/frontend/src:/app/src
+      - ./apps/frontend/public:/app/public
+      - /app/node_modules
+      - /app/.next
+    command: pnpm dev
+    networks:
+      - pkc-network
+
+  # Development Mail Server (MailHog)
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: pkc-lms-mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - pkc-network
+
+  # Admin - pgAdmin for database management (optional)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pkc-lms-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@pkclegalpractitioners.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - pkc-network
+
+  # Admin - Redis Commander for cache management (optional)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: pkc-lms-redis-commander
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    networks:
+      - pkc-network
+
+networks:
+  pkc-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  pgadmin_data:
+    driver: local

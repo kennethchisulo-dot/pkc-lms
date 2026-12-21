@@ -1,0 +1,290 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// AUTHENTICATION & AUTHORIZATION (PHASE 1)
+// ============================================================
+
+model User {
+  id              String     @id @default(cuid())
+  email           String     @unique @db.VarChar(255)
+  username        String     @unique @db.VarChar(100)
+  passwordHash    String     @db.Text
+  passwordSalt    String     @db.Text
+
+  // Profile
+  firstName       String     @db.VarChar(100)
+  lastName        String     @db.VarChar(100)
+  middleName      String?    @db.VarChar(100)
+  avatar          String?    @db.Text
+  phone           String?    @db.VarChar(20)
+
+  // Status & Security
+  isActive        Boolean    @default(true)
+  isLocked        Boolean    @default(false)
+  lockedUntil     DateTime?
+  failedLoginAttempts Int    @default(0)
+
+  // Password Management
+  passwordChangedAt DateTime?
+  lastLogin       DateTime?
+  mustChangePassword Boolean @default(true)
+
+  // Multi-Factor Authentication
+  mfaEnabled      Boolean    @default(false)
+  mfaSecret       String?    @db.Text
+
+  // Relationships
+  roles           UserRole[]
+  permissions     UserPermission[]
+  sessions        Session[]
+  auditLogs       AuditLog[]
+
+  // Timestamps
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
+
+  @@index([email])
+  @@index([username])
+  @@index([isActive])
+  @@index([deletedAt])
+}
+
+model Role {
+  id              String     @id @default(cuid())
+  code            String     @unique @db.VarChar(50)
+  name            String     @unique @db.VarChar(100)
+  description     String?    @db.Text
+
+  // Role Level (for hierarchy)
+  level           Int        @default(0)
+
+  // Status
+  isActive        Boolean    @default(true)
+  isSystem        Boolean    @default(false)
+
+  // Relationships
+  users           UserRole[]
+  permissions     RolePermission[]
+
+  // Timestamps
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([code])
+  @@index([isActive])
+}
+
+model Permission {
+  id              String     @id @default(cuid())
+  code            String     @unique @db.VarChar(100)
+  name            String     @db.VarChar(255)
+  description     String?    @db.Text
+
+  // Resource & Action
+  resource        String     @db.VarChar(50)
+  action          String     @db.VarChar(50)
+
+  // Status
+  isActive        Boolean    @default(true)
+  isSystem        Boolean    @default(false)
+
+  // Relationships
+  roles           RolePermission[]
+  users           UserPermission[]
+
+  // Timestamps
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@unique([resource, action])
+  @@index([resource])
+  @@index([action])
+  @@index([isActive])
+}
+
+// Join table: Users to Roles
+model UserRole {
+  id              String     @id @default(cuid())
+  userId          String
+  roleId          String
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role            Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  assignedAt      DateTime   @default(now())
+  assignedBy      String?    @db.VarChar(255)
+
+  @@unique([userId, roleId])
+  @@index([userId])
+  @@index([roleId])
+}
+
+// Join table: Users to Permissions (direct permission override)
+model UserPermission {
+  id              String     @id @default(cuid())
+  userId          String
+  permissionId    String
+
+  // Grant or Deny
+  grantType       GrantType  @default(GRANT)
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission      Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  grantedAt       DateTime   @default(now())
+  grantedBy       String?    @db.VarChar(255)
+
+  @@unique([userId, permissionId])
+  @@index([userId])
+  @@index([permissionId])
+}
+
+// Join table: Roles to Permissions
+model RolePermission {
+  id              String     @id @default(cuid())
+  roleId          String
+  permissionId    String
+
+  role            Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission      Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  grantedAt       DateTime   @default(now())
+  grantedBy       String?    @db.VarChar(255)
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+}
+
+// ============================================================
+// SESSION MANAGEMENT
+// ============================================================
+
+model Session {
+  id              String     @id @default(cuid())
+  userId          String
+
+  // Token Information
+  token           String     @db.Text @unique
+  refreshToken    String?    @db.Text @unique
+
+  // IP & User Agent
+  ipAddress       String?    @db.VarChar(45)
+  userAgent       String?    @db.Text
+
+  // Status
+  isActive        Boolean    @default(true)
+  revokedAt       DateTime?
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Timestamps
+  createdAt       DateTime   @default(now())
+  expiresAt       DateTime
+
+  @@index([userId])
+  @@index([token])
+  @@index([isActive])
+  @@index([expiresAt])
+}
+
+// ============================================================
+// AUDIT LOGGING
+// ============================================================
+
+model AuditLog {
+  id              String     @id @default(cuid())
+  userId          String?
+
+  // Action Information
+  action          String     @db.VarChar(100)
+  resource        String     @db.VarChar(100)
+  resourceId      String?    @db.VarChar(255)
+
+  // Changes
+  oldValue        Json?
+  newValue        Json?
+  changes         Json?
+
+  // Request Information
+  ipAddress       String?    @db.VarChar(45)
+  userAgent       String?    @db.Text
+  method          String?    @db.VarChar(10)
+  path            String?    @db.Text
+  statusCode      Int?
+
+  // Status
+  success         Boolean    @default(true)
+  errorMessage    String?    @db.Text
+
+  user            User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  // Timestamps
+  createdAt       DateTime   @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([resource])
+  @@index([resourceId])
+  @@index([createdAt])
+}
+
+// ============================================================
+// SYSTEM CONFIGURATION
+// ============================================================
+
+model SystemConfig {
+  id              String     @id @default(cuid())
+  key             String     @unique @db.VarChar(100)
+  value           Json
+  description     String?    @db.Text
+
+  // Metadata
+  isSecret        Boolean    @default(false)
+
+  // Timestamps
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([key])
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum GrantType {
+  GRANT
+  DENY
+}
+
+// ============================================================
+// PREDEFINED PERMISSIONS
+// ============================================================
+// AUTH: auth.login, auth.logout, auth.refresh, auth.change_password
+// USERS: users.create, users.read, users.update, users.delete, users.list
+// ROLES: roles.create, roles.read, roles.update, roles.delete, roles.list
+// PERMISSIONS: permissions.read, permissions.list
+// SYSTEM: system.admin, system.config
+
+// PREDEFINED ROLES
+// MANAGING_PARTNER: access to all resources
+// PARTNER: access to assigned matters, billing, team management
+// ASSOCIATE: access to assigned matters, billing, documents
+// LEGAL_ASSISTANT: administrative support
+// FINANCE: accounting, billing, payments
+// HUMAN_RESOURCES: employee management
+// REGISTRY_ADMIN: document management
+// CLIENT: portal access only
+// ADMIN: system administration
