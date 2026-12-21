@@ -23,7 +23,7 @@
     "db:push": "prisma db push --skip-generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
-    "db:seed": "prisma db seed",
+    "db:seed": "ts-node prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
     "prisma:generate": "prisma generate",
     "prisma:studio": "prisma studio"
@@ -40,6 +40,7 @@
     "@nestjs/typeorm": "^9.0.1",
     "@prisma/client": "^5.7.0",
     "argon2": "^0.31.2",
+    "ts-node": "^10.9.2",
     "bcrypt": "^5.1.1",
     "bull": "^4.11.4",
     "cache-manager": "^5.3.1",
