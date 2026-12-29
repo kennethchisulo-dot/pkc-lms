@@ -48,6 +48,8 @@ model User {
   permissions     UserPermission[]
   sessions        Session[]
   auditLogs       AuditLog[]
+  casesAssignedTo Case[]     @relation("CasesAssignedTo")
+  caseTasks       CaseTask[]
 
   // Timestamps
   createdAt       DateTime   @default(now())
@@ -261,12 +263,195 @@ model SystemConfig {
 }
 
 // ============================================================
+// CASE/MATTER MANAGEMENT (PHASE 2)
+// ============================================================
+
+model Case {
+  id              String     @id @default(cuid())
+  caseNumber      String     @unique @db.VarChar(50)
+  title           String     @db.VarChar(255)
+  description     String?    @db.Text
+
+  // Status & Classification
+  status          CaseStatus @default(OPEN)
+  priority        Priority   @default(NORMAL)
+  caseType        String     @db.VarChar(50)
+
+  // Parties Involved
+  clientId        String?
+  opposingParty   String?    @db.VarChar(255)
+  jurisdiction    String?    @db.VarChar(100)
+
+  // Financial
+  estimatedValue  Decimal?   @db.Decimal(15, 2)
+  billedAmount    Decimal?   @default(0) @db.Decimal(15, 2)
+
+  // Team Assignment
+  assignedToId    String?
+  assignedTo      User?      @relation("CasesAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  // Dates
+  openedDate      DateTime   @default(now())
+  dueDate         DateTime?
+  closedDate      DateTime?
+
+  // Relationships
+  contacts        CaseContact[]
+  documents       CaseDocument[]
+  tasks           CaseTask[]
+  notes           CaseNote[]
+  history         CaseHistory[]
+
+  // Timestamps
+  createdAt       DateTime   @default(now())
+  createdById     String
+  updatedAt       DateTime   @updatedAt
+  updatedById     String?
+
+  @@index([caseNumber])
+  @@index([clientId])
+  @@index([status])
+  @@index([priority])
+  @@index([assignedToId])
+  @@index([createdAt])
+}
+
+model CaseContact {
+  id              String     @id @default(cuid())
+  caseId          String
+  contactId       String     @db.VarChar(255)
+
+  // Contact Role (Client, Opposing Counsel, Judge, Witness, etc.)
+  role            String     @db.VarChar(50)
+
+  case            Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  addedAt         DateTime   @default(now())
+
+  @@unique([caseId, contactId])
+  @@index([caseId])
+  @@index([contactId])
+}
+
+model CaseDocument {
+  id              String     @id @default(cuid())
+  caseId          String
+
+  fileName        String     @db.VarChar(255)
+  fileType        String     @db.VarChar(50)
+  fileSize        Int
+  storageKey      String     @db.Text
+
+  // Document Classification
+  documentType    String     @db.VarChar(100)
+  description     String?    @db.Text
+
+  case            Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  uploadedAt      DateTime   @default(now())
+  uploadedById    String
+
+  @@index([caseId])
+  @@index([documentType])
+}
+
+model CaseTask {
+  id              String     @id @default(cuid())
+  caseId          String
+
+  title           String     @db.VarChar(255)
+  description     String?    @db.Text
+
+  status          TaskStatus @default(PENDING)
+  priority        Priority   @default(NORMAL)
+
+  assignedToId    String?
+  assignedTo      User?      @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  dueDate         DateTime?
+  completedDate   DateTime?
+
+  case            Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([caseId])
+  @@index([status])
+  @@index([assignedToId])
+}
+
+model CaseNote {
+  id              String     @id @default(cuid())
+  caseId          String
+
+  content         String     @db.Text
+  noteType        String     @db.VarChar(50)
+
+  case            Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime   @default(now())
+  createdById     String
+  updatedAt       DateTime   @updatedAt
+
+  @@index([caseId])
+  @@index([createdAt])
+}
+
+model CaseHistory {
+  id              String     @id @default(cuid())
+  caseId          String
+
+  action          String     @db.VarChar(100)
+  fieldChanged    String?    @db.VarChar(100)
+  oldValue        String?    @db.Text
+  newValue        String?    @db.Text
+
+  case            Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  changedById     String
+
+  createdAt       DateTime   @default(now())
+
+  @@index([caseId])
+  @@index([action])
+}
+
+// Add Case relationship to User model
+// model User {
+//   ...existing fields...
+//   casesAssignedTo    Case[]  @relation("CasesAssignedTo")
+// }
+
+// ============================================================
 // ENUMS
 // ============================================================
 
 enum GrantType {
   GRANT
   DENY
+}
+
+enum CaseStatus {
+  OPEN
+  ACTIVE
+  ON_HOLD
+  PENDING_CLOSURE
+  CLOSED
+  ARCHIVED
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
 }
 
 // ============================================================

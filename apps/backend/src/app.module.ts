@@ -5,6 +5,8 @@ import { PrismaModule } from './database/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { RolesModule } from './roles/roles.module';
+import { CasesModule } from './cases/cases.module';
+import { DocumentsModule } from './documents/documents.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import * as redisStore from 'cache-manager-redis-store';
@@ -17,22 +19,10 @@ import * as redisStore from 'cache-manager-redis-store';
       envFilePath: '.env',
     }),
 
-    // Caching (Redis)
-    CacheModule.registerAsync({
+    // Caching
+    CacheModule.register({
       isGlobal: true,
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: async (configService: ConfigService) => {
-        const redisHost = configService.get('REDIS_HOST', 'localhost');
-        const redisPort = configService.get('REDIS_PORT', 6379);
-
-        return {
-          store: redisStore,
-          host: redisHost,
-          port: redisPort,
-          ttl: configService.get('CACHE_TTL', 3600),
-        };
-      },
+      ttl: 3600,
     }),
 
     // Database
@@ -42,6 +32,8 @@ import * as redisStore from 'cache-manager-redis-store';
     AuthModule,
     UsersModule,
     RolesModule,
+    CasesModule,
+    DocumentsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -7,7 +7,7 @@ export class ChangePasswordDto {
   })
   @IsString()
   @IsNotEmpty()
-  currentPassword: string;
+  currentPassword!: string;
 
   @ApiProperty({
     description: 'New password (minimum 12 characters)',
@@ -15,12 +15,12 @@ export class ChangePasswordDto {
   @IsString()
   @IsNotEmpty()
   @MinLength(12, { message: 'Password must be at least 12 characters long' })
-  newPassword: string;
+  newPassword!: string;
 
   @ApiProperty({
     description: 'Confirm new password',
   })
   @IsString()
   @IsNotEmpty()
-  confirmPassword: string;
+  confirmPassword!: string;
 }

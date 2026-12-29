@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe, BadRequestException } from '@nestjs/common';
+import { ValidationPipe, BadRequestException, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import compression from 'compression';
@@ -7,40 +7,12 @@ import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
-import * as winston from 'winston';
-import { WinstonModule } from 'nest-winston';
 
 async function bootstrap() {
-  // Create logger
-  const logger = WinstonModule.createLogger({
-    transports: [
-      new winston.transports.Console({
-        format: winston.format.combine(
-          winston.format.timestamp(),
-          winston.format.errors({ stack: true }),
-          winston.format.printf(({ timestamp, level, message, stack }) => {
-            return `${timestamp} [${level.toUpperCase()}] ${message} ${
-              stack ? '\n' + stack : ''
-            }`;
-          }),
-        ),
-      }),
-      new winston.transports.File({
-        filename: 'logs/error.log',
-        level: 'error',
-        format: winston.format.json(),
-      }),
-      new winston.transports.File({
-        filename: 'logs/combined.log',
-        format: winston.format.json(),
-      }),
-    ],
-  });
+  const logger = new Logger('Bootstrap');
 
   // Create NestJS application
-  const app = await NestFactory.create(AppModule, {
-    logger,
-  });
+  const app = await NestFactory.create(AppModule);
 
   // Set global prefix
   app.setGlobalPrefix('api/v1');

@@ -5,19 +5,19 @@ export class AuthResponseDto {
     example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
     description: 'JWT access token (valid for 24 hours)',
   })
-  access_token: string;
+  access_token!: string;
 
   @ApiProperty({
     example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
     description: 'JWT refresh token (valid for 7 days)',
   })
-  refresh_token: string;
+  refresh_token!: string;
 
   @ApiProperty({
     example: 86400,
     description: 'Access token expiration in seconds',
   })
-  expires_in: number;
+  expires_in!: number;
 
   @ApiProperty({
     example: {
@@ -29,7 +29,7 @@ export class AuthResponseDto {
     },
     description: 'User information',
   })
-  user: {
+  user!: {
     id: string;
     email: string;
     firstName: string;
@@ -43,11 +43,11 @@ export class RefreshTokenResponseDto {
     example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
     description: 'New JWT access token',
   })
-  access_token: string;
+  access_token!: string;
 
   @ApiProperty({
     example: 86400,
     description: 'Access token expiration in seconds',
   })
-  expires_in: number;
+  expires_in!: number;
 }
