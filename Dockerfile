@@ -2,17 +2,18 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-# Copy all files
-COPY . .
+# Copy backend files and dependencies
+COPY apps/backend ./apps/backend
+COPY prisma ./prisma
+COPY package.json pnpm-lock.yaml ./
 
 # Install pnpm
 RUN npm install -g pnpm
 
-# Install dependencies
-RUN pnpm install --frozen-lockfile
+# Install dependencies for backend only
+WORKDIR /app/apps/backend
 
-# Install prod deps only for deployment
-RUN pnpm install --frozen-lockfile --prod --prefix apps/backend
+RUN cd /app && pnpm install --frozen-lockfile --filter backend...
 
 WORKDIR /app/apps/backend
 
