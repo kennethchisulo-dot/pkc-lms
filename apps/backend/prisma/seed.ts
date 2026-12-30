@@ -133,11 +133,13 @@ async function main() {
       where: { code: permission.code },
     });
 
-    await prisma.rolePermission.upsert({
-      where: { roleId_permissionId: { roleId: managingPartnerRole.id, permissionId: perm.id } },
-      update: {},
-      create: { roleId: managingPartnerRole.id, permissionId: perm.id },
-    });
+    if (perm) {
+      await prisma.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId: managingPartnerRole.id, permissionId: perm.id } },
+        update: {},
+        create: { roleId: managingPartnerRole.id, permissionId: perm.id },
+      });
+    }
   }
 
   // Create default admin user

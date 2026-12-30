@@ -7,7 +7,6 @@
     "outDir": "./dist",
     "baseUrl": "./",
     "rootDir": "./src",
-    "incrementalDir": ".tsbuildinfo",
     "paths": {
       "@/*": ["src/*"]
     },

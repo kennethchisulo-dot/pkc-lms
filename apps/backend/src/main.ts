@@ -97,7 +97,7 @@ async function bootstrap() {
   }
 
   // Start listening
-  const port = process.env.BACKEND_PORT || 3001;
+  const port = process.env.PORT || process.env.BACKEND_PORT || 3001;
   const host = process.env.BACKEND_HOST || '0.0.0.0';
 
   await app.listen(port, host, () => {
